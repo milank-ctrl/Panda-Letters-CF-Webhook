@@ -1,6 +1,7 @@
 from workers import Response, WorkerEntrypoint
 from utils import is_signiture_valid, fetch_body
 import json
+import httpx
 
 
 class Default(WorkerEntrypoint):
@@ -27,22 +28,31 @@ class Default(WorkerEntrypoint):
         payload_body = json.loads(raw_payload)
 
         template_data = fetch_body(payload_body)
-        print(template_data)
+    
+        row = {
+            'subscriber_id': template_data.get("event_id", ""),
+            'email': template_data.get("email", ""),
+            'name': template_data.get("name", ""),
+            'language': template_data.get("Language", ""),
+            'language_level': template_data.get("Language Level", "")
+            }
+        supabase_url = await self.env.KV.get("supabase_url")
+        supabase_key = await self.env.KV.get("supabase_key")
 
-        stmt = self.env.DB.prepare("""
-            INSERT INTO subscribers (
-                event_id, created_at, form_id, email, name, language, language_level
-            )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)""")
+        async with httpx.AsyncClient() as client:
+            resp = await client.post(
+                f"{supabase_url}/rest/v1/subscribers",
+                            headers={
+                                "apikey": supabase_key,
+                                "Authorization": f"Bearer {supabase_key}",
+                                "Content-Type": "application/json",
+                                "Prefer": "return=representation"
+                            },
+                            json=row
+                        )
 
-        await stmt.bind(
-            template_data.get("event_id", ""),
-            template_data.get("created_at", ""),
-            template_data.get("form_id", ""),
-            template_data.get("email", ""),
-            template_data.get("name", ""),
-            template_data.get("Language", ""),
-            template_data.get("Language Level", "")
-        ).run()
+        if resp.status_code >= 300:
+            print("Supabase error:", resp.text)
+            return Response(f"Supabase insert failed: {resp.text}", status=500)
 
         return Response("OK", status=200)

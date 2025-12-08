@@ -13,13 +13,6 @@
 	"observability": {
 		"enabled": true
 	},
-	"d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "pandaletters_db",
-          "database_id": "bf13bc6b-20db-42d9-90e0-d32fba5bf167"
-        }
-    ],
     "kv_namespaces": [
         {
           "binding": "KV",
